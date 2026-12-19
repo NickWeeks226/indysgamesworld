@@ -36,7 +36,7 @@ Hattie's Worlds is her business idea: designing imaginary worlds and bringing th
    Hattie's favourite colours (pink, purple and blue) on the light blue background.
 4. Never break her saved data. These localStorage keys must keep the same names and formats:
    `hattie-worlds-saved`, `hattie-mixer`, `hattie-ninja`, `hattie-stacker`, `hattie-jar`,
-   `hattie-drawings`, `hattie-orders`, `hattie-pizza`. If a format has to change, migrate old data on load.
+   `hattie-drawings`, `hattie-orders`, `hattie-pizza`, `hattie-bake`. If a format has to change, migrate old data on load.
 5. Everything must be friendly and suitable for a young child: no scary, violent or grown-up
    content, no links to other websites, and nothing that collects personal information.
 6. Wrap new storage reads and writes in try/catch, and respect `prefers-reduced-motion`.
@@ -49,5 +49,12 @@ Hattie's Worlds is her business idea: designing imaginary worlds and bringing th
 
 ## Publishing
 
-Do not commit or push. When a change is ready, say so. Nick reviews it and publishes it himself
-with GitHub Desktop (Commit, then Push), which sends it live about a minute later.
+- When a change is finished and checked, commit it yourself to `main` with a short, plain message
+  (for example "Beat Bakery: harder recipes and sneaky socks"). Commit only the files for that change.
+- Do not push until Nick says "push" or "publish". Pushing sends the site live about a minute later.
+  When he asks, push everything that is committed. Nick can still review or push in GitHub Desktop.
+- `git` is not on the PATH. Use GitHub Desktop's copy:
+  `$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cmd\git.exe` (pick the newest `app-*`
+  folder, since GitHub Desktop updates change it). Its saved GitHub login handles pushing.
+  The commit name and email are already set up.
+- Never force-push, rewrite history, or change git settings.
