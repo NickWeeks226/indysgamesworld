@@ -149,6 +149,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:4px dash
 .el.sel{background:var(--pink);color:#fff}
 .el .new{position:absolute;top:-10px;right:-6px;background:var(--blue);color:#fff;font-size:.8rem;border:2px solid var(--ink);border-radius:10px;padding:0 5px}
 .card.game:hover{transform:none}
+/* beat bakery */
+.bk-wrap{background:#ffe3f1}
+.bk-recipes{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.bk-recipes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:560px;width:100%}
+.bk-recipes .btn{font-size:1.1rem;line-height:1.05;display:flex;flex-direction:column;align-items:center;padding:6px 10px}
+.bk-recipes .btn small{font-size:.9rem;font-weight:400}
+.bk-recipes .btn:disabled{background:#d9d2ea;color:var(--muted);cursor:default}
 /* pizza parlour */
 .pz-room{position:relative;display:flex;align-items:flex-end;gap:8px;min-height:100px;margin-bottom:12px;padding:30px 10px 8px;border:3px solid var(--ink);border-radius:16px;
   background:linear-gradient(var(--blue-soft) 0 72%,#f6d7a6 72%)}
@@ -534,6 +541,13 @@ body.disco .disco-floor{transform:translateY(0);pointer-events:auto}
     <div class="pz-actions"><button class="btn small" id="pzClear">🗑️ Start again</button><button class="btn go" id="pzBoxBtn">📦 Put it in the box</button><button class="btn save" id="pzSend" disabled>🛵 Send it out!</button></div>
     <div class="mixmsg" id="pzMsg" role="status">Tap the toppings to throw them on!</div>
     <div class="found"><span>Pizzas sent: <b id="pzServed">0</b></span><span>Stars: <b id="pzStars">0</b> ⭐</span></div>
+  </div>
+  <div class="card game">
+    <h3>🎂 Beat Bakery</h3>
+    <p>Pick a recipe and listen to the music! The ingredients slide along to the beat. Tap just as each one reaches the bowl to drop it in. Keep the beat to bake the yummiest cake!</p>
+    <div class="ninja-wrap bk-wrap"><canvas id="bakeCv" aria-label="Beat Bakery game"></canvas>
+      <div class="ninja-ov" id="bakeOv"><h4 id="bakeTitle">🎂 🎵</h4><p id="bakeText">Pick a recipe!</p><div class="bk-recipes" id="bakeRecipes"></div></div></div>
+    <div class="found"><span>Cakes baked: <b id="bakeN">0</b></span><span>Stars: <b id="bakeStars">0</b> ⭐</span></div>
   </div>
   <div class="card game">
     <h3>🥷 Ninja Fruit Slice</h3>
@@ -1206,6 +1220,158 @@ body.disco .disco-floor{transform:translateY(0);pointer-events:auto}
     document.getElementById("pzServed").textContent=saved.served;document.getElementById("pzStars").textContent=saved.stars;
     queue=[freshCustomer()];queue.push(freshCustomer());queue.push(freshCustomer());
     newOrder();
+  })();
+
+  /* ---------- beat bakery ---------- */
+  // A rhythm game: music is made with Web Audio, and every ingredient is timed by the audio clock,
+  // so the beat stays exact. Tap as each ingredient reaches the bowl to add it on the beat.
+  (function(){
+    var BK="hattie-bake",cv=document.getElementById("bakeCv"),ctx=cv.getContext("2d"),ov=document.getElementById("bakeOv"),
+      ovT=document.getElementById("bakeTitle"),ovP=document.getElementById("bakeText"),recBox=document.getElementById("bakeRecipes");
+    var RECIPES=[
+      {id:"cup",name:"Cupcakes",em:"🧁",bpm:84,hint:"Nice and slow",items:["🥚","🥚","🧈","🍬","🌾","🌾","🥛","🍓","🍓","✨","🌾","🍬"],
+        beats:[0,2,4,6,8,10,12,14,16,18,20,22]},
+      {id:"cookie",name:"Cookies",em:"🍪",bpm:96,hint:"A bit faster",items:["🧈","🍬","🍬","🥚","🌾","🌾","🌾","🍫","🍫","🍫","🥛","🌾","🍬","🍫","🍫","🥚"],
+        beats:[0,1,2,3,4,5,6,8,9,10,11,12,13,14,16,17]},
+      {id:"rainbow",name:"Rainbow Cake",em:"🌈",bpm:108,hint:"Tricky! Some half beats",items:["🥚","🥚","🧈","🍬","🌾","🌾","🥛","🍓","🫐","🍋","🍊","🍬","🌾","🥛","🍓","✨","✨","🍒","🌈","✨"],
+        beats:[0,1,2,3,4,4.5,5,6,7,8,9,10,10.5,11,12,13,14,14.5,15,16]},
+      // the harder ones: faster, more ingredients, tighter timing (win = seconds for Perfect / Good),
+      // and sneaky things (decoys) that must NOT be tapped
+      {id:"choc",name:"Fudge Cake",em:"🍫",bpm:116,hint:"Harder! Watch for socks",win:[.08,.16],
+        items:["🧈","🍬","🥚","🥚","🌾","🍫","🍫","🥛","🌾","🍫","🍬","🍫","🧈","🍫","🥛","🌾","🍫","🍫","🍬","🍒","🍫","🍫","✨","🍒"],
+        beats:[0,1,2,3,4,4.5,5,6,6.5,7,8,9,10,10.5,11,11.5,12,13,14,14.5,15,16,17,17.5],decoys:[[7.5,"🧦"],[15.5,"👟"]]},
+      {id:"bday",name:"Birthday Cake",em:"🎂",bpm:128,hint:"Really hard! Quick double taps",win:[.07,.14],
+        items:["🥚","🥚","🧈","🧈","🍬","🌾","🌾","🥛","🥛","🍓","🌾","🍬","🍓","🍓","🥚","🍫","🥛","🍬","🍬","✨","✨","🍓","🍒","🍒","✨","🍬","✨","✨","🍒","🎂"],
+        beats:[0,.5,1,1.5,2,3,4,4.5,5,6,6.5,7,7.5,8,9,10,10.5,11,12,12.5,13,13.5,14,15,16,16.5,17,17.5,18,19],decoys:[[2.5,"🐸"],[9.5,"🧦"],[15.5,"👟"]]},
+      {id:"royal",name:"Royal Wedding Cake",em:"👑",bpm:140,hint:"MASTER CHEF!",win:[.06,.12],lead:1.5,lock:{id:"bday",stars:2},
+        items:["🥚","🥚","🥚","🧈","🧈","🍬","🍬","🌾","🌾","🌾","🥛","🥛","🍓","🍓","🫐","🫐","🍋","🍬","✨","✨","🍒","🍒","🌾","🥛","🍓","🫐","✨","✨","🍬","🍒","✨","👑","✨","✨","🍒"],
+        beats:[0,.5,1,1.5,2,2.5,3,4,4.5,5,5.5,6,7,7.5,8,8.5,9,10,10.5,11,11.5,12,12.5,13,14,14.5,15,15.5,16,17,17.5,18,18.5,19,20],decoys:[[3.5,"🐸"],[9.5,"🧦"],[13.5,"👟"],[16.5,"🧸"]]}];
+    var NAMES={"🧦":"sock","👟":"shoe","🐸":"frog","🧸":"teddy","🥚":"egg","🧈":"butter","🍬":"sugar","🌾":"flour","🥛":"milk","🍓":"strawberry","✨":"sprinkles","🍫":"chocolate","🫐":"blueberry","🍋":"lemon","🍊":"orange","🍒":"cherry","🌈":"rainbow"};
+    var MELODY=[0,2,4,7,9,7,4,2,0,4,7,12,9,7,4,2]; // a happy tune (pentatonic steps)
+    var saved={baked:0,stars:0,best:{}};try{var s=JSON.parse(localStorage.getItem(BK)||"null");if(s){saved.baked=+s.baked||0;saved.stars=+s.stars||0;if(s.best&&typeof s.best==="object")saved.best=s.best;}}catch(e){}
+    function save(){try{localStorage.setItem(BK,JSON.stringify(saved));}catch(e){}}
+    function hud(){document.getElementById("bakeN").textContent=saved.baked;document.getElementById("bakeStars").textContent=saved.stars;}
+    var W=0,H=0,ac=null,master=null,noiseBuf=null,state="ready",rec=null,notes=[],t0=0,spb=.7,lead=0,pops=[],flying=[],points=0,combo=0,bakeT=0,result=null,raf=0;
+    var COUNT_IN=4;
+    function addPop(p){pops=[p];} // only the newest word shows, so fast songs stay readable
+    function size(){var w=cv.parentElement.clientWidth;W=w;H=Math.round(Math.min(420,Math.max(300,innerHeight*.5)));
+      var d=Math.min(2,window.devicePixelRatio||1);cv.width=W*d;cv.height=H*d;cv.style.height=H+"px";ctx.setTransform(d,0,0,d,0,0);}
+    function now(){return ac?ac.currentTime-(ac.outputLatency||ac.baseLatency||0):0;}
+    function hz(step,oct){return 261.63*Math.pow(2,(step+12*(oct||0))/12);}
+    function tone(t,f,dur,vol,type){var o=ac.createOscillator(),g=ac.createGain();o.type=type||"triangle";o.frequency.value=f;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(master);o.start(t);o.stop(t+dur+.05);}
+    function kick(t){var o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.15);
+      g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g).connect(master);o.start(t);o.stop(t+.2);}
+    function hat(t){var s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;f.type="highpass";f.frequency.value=7000;
+      g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+.06);}
+    function startAudio(){
+      try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.6;master.connect(ac.destination);
+        noiseBuf=ac.createBuffer(1,ac.sampleRate*.1,ac.sampleRate);var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+        if(ac.state==="suspended")ac.resume();return true;}catch(e){return false;}}
+    function start(r){
+      size();if(!startAudio()){ovP.textContent="Sorry, this iPad can't play the music right now.";return;}
+      rec=r;spb=60/r.bpm;lead=(r.lead||2)*spb;t0=ac.currentTime+.4;points=0;combo=0;pops=[];flying=[];result=null;
+      notes=r.beats.map(function(b,i){return {t:t0+(COUNT_IN+b)*spb,em:r.items[i%r.items.length],step:MELODY[i%MELODY.length],hit:null};});
+      (r.decoys||[]).forEach(function(d){notes.push({t:t0+(COUNT_IN+d[0])*spb,em:d[1],decoy:true,hit:null});});
+      notes.sort(function(a,b){return a.t-b.t;});
+      // the backing track: a beat on every count, a tss on the off-beats, and a soft tune
+      var last=COUNT_IN+Math.max.apply(null,r.beats)+2;
+      for(var b=0;b<=last;b++){var t=t0+b*spb;kick(t);hat(t+spb/2);if(b>=COUNT_IN)tone(t,hz(MELODY[b%MELODY.length],-1),spb*.9,.05,"sine");
+        if(b<COUNT_IN)tone(t,hz(b===COUNT_IN-1?12:7),.12,.08,"square");}
+      state="play";ov.hidden=true;loop();
+    }
+    function judge(){
+      if(state!=="play")return;var n=now(),best=null,bd=9;
+      notes.forEach(function(nt){if(nt.hit)return;var d=Math.abs(nt.t-n);if(d<bd){bd=d;best=nt;}});
+      if(!best||bd>.25)return; // a tap with nothing near the bowl does nothing: no telling off
+      var win=rec.win||[.09,.18];
+      if(best.decoy){if(bd>win[1])return;best.hit="oops";points=Math.max(0,points-2);combo=0; // tapped a sneaky sock!
+        addPop({t:"Eww! Not the "+(NAMES[best.em]||"sock")+"!",c:"#ff6fbf",l:46});flying.push({em:best.em,x:bowlX(),y:beltY()-30,l:calm?1:22});
+        tone(ac.currentTime,hz(1,-1),.3,.12,"sawtooth");return;}
+      var good=bd<win[0]?"perfect":bd<win[1]?"good":null;if(!good)return;
+      best.hit=good;points+=good==="perfect"?2:1;combo++;
+      tone(ac.currentTime,hz(best.step,1),.35,.16,"triangle");
+      addPop({t:good==="perfect"?"Perfect! ⭐":"Good!",c:good==="perfect"?"#9a63ff":"#4fa3ff",l:40});
+      flying.push({em:best.em,x:bowlX(),y:beltY()-30,l:calm?1:22});
+    }
+    function bowlX(){return Math.max(70,W*.22);}
+    function beltY(){return H*.62;}
+    function finish(){
+      var max=notes.filter(function(n){return !n.decoy;}).length*2,ratio=points/max,stars=ratio>=.85?3:ratio>=.6?2:1;
+      result={stars:stars,ratio:ratio};saved.baked++;saved.stars+=stars;saved.best[rec.id]=Math.max(saved.best[rec.id]||0,stars);save();hud();
+      state="bake";bakeT=calm?1:120;
+    }
+    function showDone(){
+      state="done";var st=result.stars;
+      ovT.textContent=rec.em+" "+"⭐".repeat(st);
+      ovP.textContent=st===3?"Yummy! You kept the beat perfectly! 🎉":st===2?"Delicious! Nearly perfect timing!":"Tasty! Listen for the beat and try again!";
+      if(st===3)bubbleRain(cv,20);
+      buildButtons();ov.hidden=false;
+    }
+    function buildButtons(){recBox.innerHTML="";RECIPES.forEach(function(r){var b=document.createElement("button");b.className="btn go";
+      var bs=saved.best[r.id]||0,locked=r.lock&&(saved.best[r.lock.id]||0)<r.lock.stars;
+      if(locked){var need=RECIPES.filter(function(x){return x.id===r.lock.id;})[0];b.disabled=true;
+        b.innerHTML="🔒 "+r.name+"<small>Get "+r.lock.stars+" stars on "+need.name+"</small>";}
+      else b.innerHTML=r.em+" "+r.name+"<small>"+r.hint+(bs?" · "+"⭐".repeat(bs):"")+"</small>";
+      b.addEventListener("click",function(){if(!locked)start(r);});recBox.appendChild(b);});}
+    cv.addEventListener("pointerdown",function(e){e.preventDefault();judge();});
+    document.addEventListener("keydown",function(e){if(state==="play"&&(e.code==="Space"||e.code==="Enter")&&!document.getElementById("games").hidden){e.preventDefault();judge();}});
+    function draw(){
+      var n=now(),bx=bowlX(),by=beltY();
+      // kitchen
+      ctx.fillStyle="#ffe3f1";ctx.fillRect(0,0,W,H);
+      ctx.fillStyle="#ffd2ec";for(var x=0;x<W;x+=34)for(var y=0;y<by-40;y+=34)if(((x+y)/34)%2===0)ctx.fillRect(x,y,34,34);
+      ctx.fillStyle="#e6f2ff";ctx.strokeStyle="#2b2050";ctx.lineWidth=3;ctx.fillRect(W-120,22,86,62);ctx.strokeRect(W-120,22,86,62);
+      ctx.beginPath();ctx.moveTo(W-77,22);ctx.lineTo(W-77,84);ctx.moveTo(W-120,53);ctx.lineTo(W-34,53);ctx.stroke();
+      ctx.fillStyle="#c4a3ff";ctx.fillRect(18,40,150,8);ctx.font="26px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🫙",40,24);ctx.fillText("🍯",80,26);ctx.fillText("🧂",120,26);
+      // counter and the moving belt
+      ctx.fillStyle="#f6d7a6";ctx.fillRect(0,by+16,W,H-by-16);ctx.fillStyle="#9a63ff";ctx.fillRect(0,by,W,16);
+      ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3;var off=state==="play"?((n-t0)/spb*40)%40:0;
+      for(var sx=-40;sx<W+40;sx+=40){ctx.beginPath();ctx.moveTo(sx-off,by+2);ctx.lineTo(sx-off+12,by+14);ctx.stroke();}
+      // the beat: the bowl bounces on every count
+      var beatPhase=state==="play"?((n-t0)/spb)%1:1,pulse=calm?0:Math.max(0,1-beatPhase*4)*6;
+      ctx.fillStyle="rgba(255,111,191,.25)";ctx.beginPath();ctx.arc(bx,by-28,40+pulse,0,7);ctx.fill();
+      ctx.fillStyle="#e6f2ff";ctx.strokeStyle="#2b2050";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(bx-46-pulse/2,by-46);ctx.quadraticCurveTo(bx,by+22,bx+46+pulse/2,by-46);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle="#fff1c9";ctx.beginPath();ctx.ellipse(bx,by-46,46+pulse/2,9,0,0,7);ctx.fill();ctx.stroke();
+      ctx.font="bold 15px Gaegu, cursive";ctx.fillStyle="#2b2050";ctx.fillText("TAP when it's here!",bx,by+38);
+      // ingredients riding the belt toward the bowl
+      notes.forEach(function(nt){if(nt.hit)return;var dt=nt.t-n;if(dt>lead+.2)return;
+        var x=bx+dt/lead*(W-bx+30),y=by-24;
+        if(dt<-.18){y+=(-dt-.18)*400;x=bx-(-dt-.18)*120;
+          if(!nt.missed){nt.missed=true;if(nt.decoy)addPop({t:"Dodged! 👍",c:"#4fa3ff",l:30});else{combo=0;addPop({t:"Oops!",c:"#ff6fbf",l:34});}}}
+        if(nt.decoy){ctx.strokeStyle="#ff4f4f";ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.beginPath();ctx.arc(x,y,24,0,7);ctx.stroke();ctx.setLineDash([]);}
+        ctx.font="38px sans-serif";ctx.fillStyle="#2b2050";ctx.fillText(nt.em,x,y);});
+      flying.forEach(function(f){var p=1-f.l/22;ctx.font="34px sans-serif";ctx.globalAlpha=Math.max(0,f.l/22);ctx.fillText(f.em,f.x,f.y-Math.sin(p*Math.PI)*50);f.l--;});
+      ctx.globalAlpha=1;flying=flying.filter(function(f){return f.l>0;});
+      // count-in, words and score
+      if(state==="play"){var b=Math.floor((n-t0)/spb);
+        if(b>=0&&b<COUNT_IN){ctx.font="bold 64px Gaegu, cursive";ctx.fillStyle="#9a63ff";ctx.fillText(b===COUNT_IN-1?"Bake!":String(b+1),W/2,H*.3);
+          if(rec.decoys){ctx.font="bold 24px Gaegu, cursive";ctx.fillStyle="#ff4f4f";ctx.fillText("Don't tap the sneaky socks! 🧦",W/2,H*.3+48);}}
+        ctx.font="bold 22px Gaegu, cursive";ctx.fillStyle="#2b2050";ctx.textAlign="left";ctx.fillText(rec.em+" "+rec.name,14,H-22);
+        ctx.textAlign="right";ctx.fillText("⭐ "+points+(combo>2?"   🔥 "+combo+" in a row!":""),W-14,H-22);ctx.textAlign="center";}
+      pops.forEach(function(p,i){ctx.globalAlpha=Math.min(1,p.l/15);ctx.font="bold 34px Gaegu, cursive";ctx.fillStyle=p.c;ctx.strokeStyle="#fff";ctx.lineWidth=5;
+        var py=H*.3+(40-p.l)*-.8;ctx.strokeText(p.t,bx+90,py);ctx.fillText(p.t,bx+90,py);p.l--;});
+      ctx.globalAlpha=1;pops=pops.filter(function(p){return p.l>0;});
+      // baking: the oven glows, then the cake comes out
+      if(state==="bake"||state==="done"){ctx.fillStyle="rgba(43,32,80,.25)";ctx.fillRect(0,0,W,H);
+        var cx=W/2,cy=H*.42;ctx.fillStyle="#c9d1e0";ctx.strokeStyle="#2b2050";ctx.lineWidth=4;ctx.fillRect(cx-110,cy-70,220,150);ctx.strokeRect(cx-110,cy-70,220,150);
+        ctx.fillStyle=state==="bake"?"rgba(255,150,60,"+(.5+.3*Math.sin(bakeT*.2))+")":"#ffe9a8";ctx.fillRect(cx-90,cy-50,180,100);ctx.strokeRect(cx-90,cy-50,180,100);
+        ctx.font="56px sans-serif";ctx.fillText(rec.em,cx,cy);
+        if(state==="bake"){ctx.font="bold 26px Gaegu, cursive";ctx.fillStyle="#2b2050";ctx.fillText("Baking"+".".repeat(1+Math.floor(bakeT/15)%3),cx,cy+100);}}
+    }
+    function loop(){cancelAnimationFrame(raf);
+      (function tick(){
+        if(document.getElementById("games").hidden&&state==="play"){stop();return;}
+        if(state==="play"&&notes.length&&now()>notes[notes.length-1].t+spb*1.5)finish();
+        if(state==="bake"&&--bakeT<=0)showDone();
+        draw();if(state==="play"||state==="bake")raf=requestAnimationFrame(tick);})();
+    }
+    function stop(){ // leaving the games page stops the music
+      state="ready";notes=[];try{if(ac){ac.close();ac=null;}}catch(e){ac=null;}
+      ovT.textContent="🎂 🎵";ovP.textContent="Pick a recipe!";buildButtons();ov.hidden=false;draw();}
+    window.addEventListener("resize",function(){if(state!=="play"){size();draw();}});
+    window.addEventListener("hashchange",function(){if(!document.getElementById("games").hidden&&state!=="play")setTimeout(function(){size();draw();},30);});
+    hud();buildButtons();size();draw();
   })();
 
   /* ---------- bubble pop ---------- */
@@ -1995,7 +2161,7 @@ body.disco .disco-floor{transform:translateY(0);pointer-events:auto}
     blank();
     var color="#2b2050",size=12,tool="pen",drawing=false,lastP=null,undo=[],curPrompt="",marked=false;
     var COLORS=[["#2b2050","Black"],["#ff6fbf","Pink"],["#ffa6da","Light pink"],["#9a63ff","Purple"],["#c4a3ff","Lilac"],["#4fa3ff","Blue"],["#9ccbff","Light blue"],
-      ["#ff4f4f","Red"],["#ff9a1f","Orange"],["#ffe066","Yellow"],["#5fc25c","Green"],["#9a6a44","Brown"],["#ffffff","White"]];
+      ["#ff4f4f","Red"],["#ff9a1f","Orange"],["#ffc29a","Peach"],["#ffe066","Yellow"],["#5fc25c","Green"],["#9a6a44","Brown"],["#ffffff","White"]];
     var pal=document.getElementById("palette");
     function sel(group,btn){group.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed","false");});btn.setAttribute("aria-pressed","true");}
     COLORS.forEach(function(c,i){
